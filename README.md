@@ -10,10 +10,10 @@ Welcome to your journey into Business Process Management Notation (BPMN) using C
 
 - [Prerequisites](#prerequisites)
 - [Project Structure](#project-structure)
+- [Multiple Process Types](#multiple-process-types)
 - [Web Interface Guide](#web-interface-guide)
 - [API Interaction](#api-interaction)
 - [Troubleshooting](#troubleshooting)
-- [Next Steps](#next-steps)
 
 ---
 
@@ -36,10 +36,12 @@ tutorial/
 ├── src/main/
 │   ├── java/com/example/workflow/
 │   │   ├── Application.java           # Spring Boot main class
+│   │   ├── CheckForReplyDelegate.java # Service task implementation
 │   │   └── TestController.java        # REST endpoints for testing
 │   └── resources/
 │       ├── application.yaml           # Configuration
-│       └── process.bpmn              # Our BPMN process definition
+│       ├── basic-process.bpmn         # Simple BPMN process definition
+│       └── process.bpmn              # Advanced BPMN process definition
 ├── pom.xml                           # Maven dependencies
 └── README.md                         # This guide
 ```
@@ -49,11 +51,60 @@ tutorial/
 #### `application.yaml`
 Configures Camunda, database, and Spring Boot settings.
 
+#### `basic-process.bpmn`
+A simple BPMN process with just three elements: Start Event → User Task → End Event. Perfect for learning basic BPMN concepts.
+
 #### `process.bpmn`
-Our business process definition - a simple workflow with a user task.
+An advanced BPMN process featuring user tasks, service tasks, exclusive gateways, and conditional routing. Demonstrates complex workflow logic.
+
+#### `CheckForReplyDelegate.java`
+Service task implementation that simulates external service calls and demonstrates process variable handling in the advanced workflow.
 
 #### `TestController.java`
-Provides API endpoints to interact with processes programmatically.
+Provides comprehensive REST API endpoints to deploy, start, and manage both basic and advanced processes programmatically.
+
+---
+
+## Multiple Process Types
+
+This tutorial includes two BPMN processes to support different learning objectives:
+
+### Basic Process (`basic-process`)
+
+**Structure:** Start → User Task → End
+
+**Purpose:** Ideal for BPMN beginners to understand fundamental workflow concepts.
+
+**Components:**
+- **Start Event**: Initiates the process
+- **User Task**: "Complete Simple Task" - requires manual completion
+- **End Event**: Terminates the process
+
+**Execution Time:** Near-instantaneous
+**Complexity Level:** Beginner
+
+### Advanced Process (`tutorial-process`)
+
+**Structure:** Start → User Task → Service Task → Exclusive Gateway → End
+
+**Purpose:** Demonstrates complex BPMN patterns including automated tasks and conditional routing.
+
+**Components:**
+- **Start Event**: Initiates the process
+- **User Task**: "Say hello to demo" - requires manual completion
+- **Service Task**: "Check for reply" - automated execution via CheckForReplyDelegate
+- **Exclusive Gateway**: "Did he reply?" - routes based on process variable
+- **End Events**: Two possible termination points based on gateway decision
+
+**Process Variables:** Uses `replied` boolean variable for gateway routing
+**Execution Time:** ~200ms (includes simulated service call delay)
+**Complexity Level:** Intermediate
+
+### Choosing the Right Process
+
+- **Start with Basic Process** if you're new to BPMN or want to understand core concepts
+- **Use Advanced Process** to learn service integration, gateways, and process variables
+- **Deploy Both** to compare simple vs. complex workflow patterns
 
 ---
 
@@ -106,32 +157,37 @@ Expected response:
 
 ---
 
-### 5. Interact with the Process via API
+### 5. Interact with Processes via API
 
-##### Check engine status and see deployed processes
+#### Check engine status and see deployed processes
 ```bash
-    curl -s http://localhost:8081/test/engine-status | jq .
+curl -s http://localhost:8081/test/engine-status | jq .
 ```
 
-#### Deploy your BPMN process
+#### Deploy both BPMN processes
 ```bash
-  curl -s http://localhost:8081/test/deploy-process | jq .
+curl -s http://localhost:8081/test/deploy-all-processes | jq .
 ```
 
-#### Start a new process instance
+#### Start a basic process instance
 ```bash
-  curl -s http://localhost:8081/test/start-process | jq .
-  ```
+curl -s http://localhost:8081/test/start-basic-process | jq .
+```
 
-#### Complete all pending user tasks (triggers service task)
+#### Start an advanced process instance
 ```bash
-  curl -s http://localhost:8081/test/complete-user-tasks | jq .
-  ```
+curl -s http://localhost:8081/test/start-process/advanced | jq .
+```
 
-#### View service task activity log (educational logging)
+#### Complete all pending user tasks
 ```bash
-  curl -s http://localhost:8081/test/service-task-activity | jq .
-  ```
+curl -s http://localhost:8081/test/complete-user-tasks | jq .
+```
+
+#### View service task activity log (advanced process only)
+```bash
+curl -s http://localhost:8081/test/service-task-activity | jq .
+```
 
 ## Web Interface Guide
 
@@ -173,15 +229,16 @@ After logging in, you'll see three main applications:
 
 2. **Start a Process**
    - Look for "Start Process" button/section
-   - Select "tutorial-process"
+   - Choose either "basic-process" or "tutorial-process"
    - Click "Start"
 
 3. **Complete the Task**
-   - You'll see: **"Say hello to demo"** task
+   - **Basic Process**: You'll see "Complete Simple Task" 
+   - **Advanced Process**: You'll see "Say hello to demo" task
    - Click on the task
    - Review task details
    - Click **"Complete"**
-   - Process finished!
+   - Process execution continues (advanced process triggers service task)
 
 #### Monitoring in Cockpit:
 
@@ -192,8 +249,9 @@ After logging in, you'll see three main applications:
 
 2. **View Processes**
    - Click "Processes"
-   - Select "tutorial-process"
+   - Select either "basic-process" or "tutorial-process" 
    - See process diagram with current state highlighted
+   - Compare simple vs. complex workflow structures
 
 3. **Claim user tasks**
    - Go to "Process Instances"
@@ -210,9 +268,11 @@ After logging in, you'll see three main applications:
 
 ## API Interaction
 
-Our application provides custom REST endpoints for programmatic interaction:
+Our application provides comprehensive REST endpoints for managing multiple BPMN processes:
 
-### Check Engine Status
+### Engine Management
+
+#### Check Engine Status
 ```bash
 curl http://localhost:8081/test/engine-status
 ```
@@ -222,28 +282,47 @@ curl http://localhost:8081/test/engine-status
 {
   "status": "WORKING",
   "engineName": "default",
-  "processDefinitionCount": 1,
+  "processDefinitionCount": 2,
   "userCount": 1,
-  "processes": ["tutorial-process (v1)"]
+  "processes": ["basic-process (v1)", "tutorial-process (v1)"]
 }
 ```
 
-### Deploy Process (if not auto-deployed)
+### Process Deployment
+
+#### Deploy All Processes
 ```bash
-curl http://localhost:8081/test/deploy-process
+curl http://localhost:8081/test/deploy-all-processes
 ```
 
 **Response:**
 ```json
 {
   "status": "DEPLOYED",
-  "message": "Process deployed successfully via API!"
+  "message": "Both advanced and basic processes deployed successfully!",
+  "deployedProcesses": ["tutorial-process", "basic-process"]
 }
 ```
 
-### Start Process Instance
+#### Deploy Basic Process Only
 ```bash
-curl http://localhost:8081/test/start-process
+curl http://localhost:8081/test/deploy-basic-process
+```
+
+#### Deploy Advanced Process Only
+```bash
+curl http://localhost:8081/test/deploy-process
+```
+
+### Process Instance Management
+
+#### Start Basic Process
+```bash
+# Method 1: Direct endpoint
+curl http://localhost:8081/test/start-basic-process
+
+# Method 2: Parameterized endpoint
+curl http://localhost:8081/test/start-process/basic
 ```
 
 **Response:**
@@ -251,16 +330,130 @@ curl http://localhost:8081/test/start-process
 {
   "status": "STARTED",
   "processInstanceId": "abc123-def456-ghi789",
-  "processDefinitionId": "tutorial-process:1:xyz789",
-  "message": "Process instance started successfully!"
+  "processDefinitionId": "basic-process:1:xyz789",
+  "processType": "basic",
+  "message": "Basic process instance started successfully!"
 }
 ```
 
-### Complete Workflow via API + UI
-1. Start instance via API (above)
-2. Go to Tasklist in browser
-3. Complete the "Say hello to demo" task
-4. Process automatically completes!
+#### Start Advanced Process
+```bash
+# Method 1: Default endpoint (backwards compatible)
+curl http://localhost:8081/test/start-process
+
+# Method 2: Parameterized endpoint
+curl http://localhost:8081/test/start-process/advanced
+```
+
+**Response:**
+```json
+{
+  "status": "STARTED",
+  "processInstanceId": "def456-ghi789-jkl012",
+  "processDefinitionId": "tutorial-process:1:mno345",
+  "processType": "advanced",
+  "message": "Advanced process instance started successfully!"
+}
+```
+
+### Task Management
+
+#### Complete All User Tasks
+```bash
+curl http://localhost:8081/test/complete-user-tasks
+```
+
+**Response:**
+```json
+{
+  "status": "COMPLETED",
+  "completedTasks": 2,
+  "message": "Completed 2 user task(s) - Service tasks should now execute!"
+}
+```
+
+### Monitoring and Logging
+
+#### View Service Task Activity (Advanced Process Only)
+```bash
+curl http://localhost:8081/test/service-task-activity
+```
+
+**Response:**
+```json
+{
+  "status": "SUCCESS",
+  "totalActivities": 6,
+  "message": "Educational Service Task Activity Log",
+  "recentActivities": [
+    "[17:09:23] SERVICE TASK STARTED for process instance: ...",
+    "[17:09:23] Simulating external service call...",
+    "[17:09:24] External service call completed. User replied: false",
+    "[17:09:24] Setting process variable 'replied' = false",
+    "[17:09:24] Next: Gateway will choose 'Just leave' path",
+    "[17:09:24] SERVICE TASK COMPLETED successfully!"
+  ]
+}
+```
+
+### Complete Workflow Examples
+
+#### Basic Process End-to-End
+```bash
+# Deploy and start
+curl http://localhost:8081/test/deploy-all-processes
+curl http://localhost:8081/test/start-basic-process
+
+# Complete user task
+curl http://localhost:8081/test/complete-user-tasks
+
+# Verify completion
+curl http://localhost:8081/test/engine-status
+```
+
+#### Advanced Process End-to-End
+```bash
+# Deploy and start
+curl http://localhost:8081/test/deploy-all-processes  
+curl http://localhost:8081/test/start-process/advanced
+
+# Complete user task (triggers service task and gateway)
+curl http://localhost:8081/test/complete-user-tasks
+
+# Monitor service task execution
+curl http://localhost:8081/test/service-task-activity
+```
+
+#### Run Both Processes Simultaneously
+```bash
+# Deploy both processes
+curl http://localhost:8081/test/deploy-all-processes
+
+# Start both process types
+curl http://localhost:8081/test/start-basic-process
+curl http://localhost:8081/test/start-process/advanced
+
+# Complete all user tasks
+curl http://localhost:8081/test/complete-user-tasks
+
+# Check results
+curl http://localhost:8081/test/service-task-activity
+```
+
+### API Endpoint Reference
+
+| Endpoint | Method | Purpose | Process Type |
+|----------|--------|---------|-------------|
+| `/test/engine-status` | GET | Check engine health and deployed processes | Both |
+| `/test/deploy-all-processes` | GET | Deploy both BPMN files | Both |
+| `/test/deploy-basic-process` | GET | Deploy basic process only | Basic |
+| `/test/deploy-process` | GET | Deploy advanced process only | Advanced |
+| `/test/start-basic-process` | GET | Start basic process instance | Basic |
+| `/test/start-process/basic` | GET | Start basic process (alternative) | Basic |
+| `/test/start-process/advanced` | GET | Start advanced process instance | Advanced |
+| `/test/start-process` | GET | Start advanced process (default) | Advanced |
+| `/test/complete-user-tasks` | GET | Complete all pending user tasks | Both |
+| `/test/service-task-activity` | GET | View service task execution logs | Advanced |
 
 ---
 
@@ -302,10 +495,15 @@ mvn clean spring-boot:run  # Restart
 ```
 
 #### No Processes Visible
-**Problem**: Process not deployed
+**Problem**: Processes not deployed
 
 **Solution**: Deploy via API:
 ```bash
+# Deploy both processes
+curl http://localhost:8081/test/deploy-all-processes
+
+# Or deploy individually
+curl http://localhost:8081/test/deploy-basic-process
 curl http://localhost:8081/test/deploy-process
 ```
 
@@ -327,19 +525,30 @@ curl http://localhost:8081/test/deploy-process
 
 ### Learning Path:
 
-1. **Understand BPMN Elements**
+1. **Start with Basic Process**
+   - Understand fundamental BPMN elements (Start, User Task, End)
+   - Practice deploying and executing simple workflows
+   - Use Tasklist to complete user tasks manually
+
+2. **Progress to Advanced Process**
+   - Learn service task implementation and execution
+   - Understand exclusive gateways and conditional routing
+   - Work with process variables and decision logic
+   - Monitor service task activity and logging
+
+3. **Master BPMN Elements**
    - Service Tasks (automated tasks)
-   - Gateways (decision points)
+   - Gateways (decision points)  
    - Sub-processes (nested workflows)
    - Events (timers, messages, errors)
 
-2. **Advanced Features**
+4. **Advanced Features**
    - Process variables and forms
    - External service integration
    - DMN (Decision Model Notation)
    - Multi-instance tasks
 
-3. **Production Considerations**
+5. **Production Considerations**
    - Database configuration (PostgreSQL, MySQL)
    - Security and authentication
    - Monitoring and metrics
@@ -388,20 +597,12 @@ runtimeService.startProcessInstanceByKey("tutorial-process", variables);
 
 You've successfully:
 - Set up a complete BPMN + Spring Boot application
-- Deployed and executed your first business process
+- Deployed and executed multiple business processes
 - Learned to use Camunda's web interfaces
-- Interacted with processes via REST API
-- Understood core BPMN concepts
+- Interacted with processes via comprehensive REST APIs
+- Understood both basic and advanced BPMN concepts
+- Implemented service tasks, gateways, and process variables
 
-### What's Next?
-
-Now that you understand the basics, try:
-1. **Modify the BPMN diagram** - Add more tasks or gateways
-2. **Create process forms** - Add input fields for user tasks
-3. **Integrate external services** - Call REST APIs from service tasks
-4. **Add business rules** - Use DMN for decision automation
-
-**Happy Process Modeling!**
 
 ---
 

@@ -60,15 +60,65 @@ public class TestController {
         Map<String, Object> result = new HashMap<>();
         
         try {
-            // Deploy the process from resources
+            // Deploy the advanced process from resources
             processEngine.getRepositoryService()
                     .createDeployment()
                     .addClasspathResource("process.bpmn")
-                    .name("Test Process Deployment")
+                    .name("Advanced Process Deployment")
                     .deploy();
             
             result.put("status", "DEPLOYED");
-            result.put("message", "Process deployed successfully via API!");
+            result.put("message", "Advanced process deployed successfully via API!");
+            
+            return result;
+            
+        } catch (Exception e) {
+            result.put("status", "ERROR");
+            result.put("error", e.getMessage());
+            return result;
+        }
+    }
+    
+    @GetMapping("/test/deploy-basic-process")
+    public Map<String, Object> deployBasicProcess() {
+        Map<String, Object> result = new HashMap<>();
+        
+        try {
+            // Deploy the basic process from resources
+            processEngine.getRepositoryService()
+                    .createDeployment()
+                    .addClasspathResource("basic-process.bpmn")
+                    .name("Basic Process Deployment")
+                    .deploy();
+            
+            result.put("status", "DEPLOYED");
+            result.put("message", "Basic process deployed successfully via API!");
+            
+            return result;
+            
+        } catch (Exception e) {
+            result.put("status", "ERROR");
+            result.put("error", e.getMessage());
+            return result;
+        }
+    }
+    
+    @GetMapping("/test/deploy-all-processes")
+    public Map<String, Object> deployAllProcesses() {
+        Map<String, Object> result = new HashMap<>();
+        
+        try {
+            // Deploy both processes in a single deployment
+            processEngine.getRepositoryService()
+                    .createDeployment()
+                    .addClasspathResource("process.bpmn")
+                    .addClasspathResource("basic-process.bpmn")
+                    .name("All Processes Deployment")
+                    .deploy();
+            
+            result.put("status", "DEPLOYED");
+            result.put("message", "Both advanced and basic processes deployed successfully!");
+            result.put("deployedProcesses", new String[]{"tutorial-process", "basic-process"});
             
             return result;
             
@@ -84,7 +134,7 @@ public class TestController {
         Map<String, Object> result = new HashMap<>();
         
         try {
-            // Start a process instance
+            // Start an advanced process instance (default behavior)
             org.camunda.bpm.engine.runtime.ProcessInstance processInstance = 
                 processEngine.getRuntimeService()
                     .startProcessInstanceByKey("tutorial-process");
@@ -92,7 +142,76 @@ public class TestController {
             result.put("status", "STARTED");
             result.put("processInstanceId", processInstance.getId());
             result.put("processDefinitionId", processInstance.getProcessDefinitionId());
-            result.put("message", "Process instance started successfully!");
+            result.put("processType", "advanced");
+            result.put("message", "Advanced process instance started successfully!");
+            
+            return result;
+            
+        } catch (Exception e) {
+            result.put("status", "ERROR");
+            result.put("error", e.getMessage());
+            return result;
+        }
+    }
+    
+    @GetMapping("/test/start-basic-process")
+    public Map<String, Object> startBasicProcess() {
+        Map<String, Object> result = new HashMap<>();
+        
+        try {
+            // Start a basic process instance
+            org.camunda.bpm.engine.runtime.ProcessInstance processInstance = 
+                processEngine.getRuntimeService()
+                    .startProcessInstanceByKey("basic-process");
+            
+            result.put("status", "STARTED");
+            result.put("processInstanceId", processInstance.getId());
+            result.put("processDefinitionId", processInstance.getProcessDefinitionId());
+            result.put("processType", "basic");
+            result.put("message", "Basic process instance started successfully!");
+            
+            return result;
+            
+        } catch (Exception e) {
+            result.put("status", "ERROR");
+            result.put("error", e.getMessage());
+            return result;
+        }
+    }
+    
+    @GetMapping("/test/start-process/{processType}")
+    public Map<String, Object> startSpecificProcess(@org.springframework.web.bind.annotation.PathVariable String processType) {
+        Map<String, Object> result = new HashMap<>();
+        
+        try {
+            String processKey;
+            String description;
+            
+            switch (processType.toLowerCase()) {
+                case "basic":
+                    processKey = "basic-process";
+                    description = "Basic";
+                    break;
+                case "advanced":
+                    processKey = "tutorial-process";
+                    description = "Advanced";
+                    break;
+                default:
+                    result.put("status", "ERROR");
+                    result.put("error", "Invalid process type. Use 'basic' or 'advanced'");
+                    return result;
+            }
+            
+            // Start the specified process instance
+            org.camunda.bpm.engine.runtime.ProcessInstance processInstance = 
+                processEngine.getRuntimeService()
+                    .startProcessInstanceByKey(processKey);
+            
+            result.put("status", "STARTED");
+            result.put("processInstanceId", processInstance.getId());
+            result.put("processDefinitionId", processInstance.getProcessDefinitionId());
+            result.put("processType", processType.toLowerCase());
+            result.put("message", description + " process instance started successfully!");
             
             return result;
             
