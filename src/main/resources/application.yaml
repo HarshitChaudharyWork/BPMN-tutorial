@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./camunda-h2-database-new;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: 8081
+
+camunda:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+      first-name: Demo
+      last-name: User
+      email: demo@localhost
+    authorization:
+      enabled: false
+    filter:
+      create: All tasks
+    webapp:
+      application-path: /camunda
+    job-executor:
+      enabled: true
+    database:
+      schema-update: true
+
+logging:
+  level:
+    org.camunda: INFO
+    org.springframework.security: DEBUG
